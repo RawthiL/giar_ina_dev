@@ -1,0 +1,94 @@
+{
+  "type": "object",
+  "properties": {
+    "reasoning": {
+      "type": "string",
+      "maxLength": 800,
+      "description": "Brief reasoning (at most 4 sentences) written BEFORE choosing the other fields. Describe what is visible in the image and which evidence supports each value chosen next. The chosen values must be consistent with this reasoning."
+    },
+    "mitotic_state": {
+      "type": "string",
+      "enum": [
+        "interphase",
+        "prophase",
+        "metaphase",
+        "anaphase",
+        "telophase"
+      ],
+      "description": "Mitotic phase of the nucleus based on chromatin condensation and arrangement: interphase (diffuse chromatin, no visible structure), prophase (condensed thread-like chromatin), metaphase (chromosomes aligned at the equatorial plate), anaphase (sister chromatids migrating toward opposite poles), telophase (two chromatin masses reorganizing at opposite ends)."
+    },
+    "stain_color": {
+      "type": "string",
+      "enum": [
+        "grayscale",
+        "purple_violet",
+        "magenta_pink",
+        "red_brown",
+        "blue_teal",
+        "other"
+      ],
+      "description": "Dominant color of the chromatin or nucleus as it appears in the image. Describes appearance only, NOT the chemical staining protocol."
+    },
+    "crop_framing": {
+      "type": "string",
+      "enum": [
+        "chromatin_only_tight_crop",
+        "chromatin_with_cytoplasm",
+        "chromatin_with_cell_wall_and_neighbors"
+      ],
+      "description": "How much of the surrounding cell is visible around the chromatin or nucleus."
+    },
+    "chromatin_mass_count": {
+      "type": "string",
+      "enum": [
+        "one",
+        "two"
+      ],
+      "description": "Number of distinct, spatially separated chromatin masses belonging to the central (target) cell. Interphase, prophase and metaphase usually show one mass; anaphase and telophase usually show two masses at opposite poles. Do NOT count nuclei or chromatin from neighboring cells partially visible at the crop borders."
+    },
+    "chromatin_contrast": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "description": "Contrast between the chromatin or nucleus and the surrounding background."
+    },
+    "sharpness": {
+      "type": "string",
+      "enum": [
+        "sharp",
+        "slightly_blurred",
+        "strongly_blurred"
+      ],
+      "description": "Focus quality of the chromatin or nuclear structures."
+    },
+    "artifacts": {
+      "type": "array",
+      "maxItems": 3,
+      "minItems": 0,
+      "items": {
+        "type": "string",
+        "enum": [
+          "pixelated_upscaled",
+          "jpeg_compression",
+          "white_specks_or_dust",
+          "watermark_or_text_overlay",
+          "color_cast"
+        ]
+      },
+      "description": "Image artifacts visible in the crop, without repeating values. Use an empty array [] when there are none."
+    }
+  },
+  "required": [
+    "reasoning",
+    "mitotic_state",
+    "stain_color",
+    "crop_framing",
+    "chromatin_contrast",
+    "sharpness",
+    "artifacts"
+  ],
+  "additionalProperties": false
+}

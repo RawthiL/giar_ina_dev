@@ -1,97 +1,300 @@
 {
-  "reasoning": "string",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AlliumCepaCellTaxonomy",
   "type": "object",
   "properties": {
-    "organismo_y_tejido": {
+    "reasoning": {
       "type": "string",
-      "enum": [
-        "allium_cepa_meristemo_radicular",
-        "allium_cepa_epidermis_bulbo",
-        "allium_cepa_parenquima",
-        "tejido_vegetal_no_determinado"
-      ],
-      "description": "Origen tisular del espécimen celular."
+      "description": "Step-by-step reasoning evaluating cell shape, mitotic stage, color palette, chromosome compaction, lagging chromosomes, zoom/crop scale, and digital/slide artifacts before classifying."
     },
-    "estado_mitosis": {
-      "type": "string",
-      "enum": [
-        "interfase",
-        "profase",
-        "metafase",
-        "anafase",
-        "telofase",
-        "indeterminado"
-      ],
-      "description": "Fase exacta del ciclo celular en la que se encuentra la célula individual."
-    },
-    "tipo_tincion": {
-      "type": "string",
-      "enum": [
-        "tincion_orceina_acetica",
-        "tincion_acetocarmin",
-        "tincion_azul_de_metileno",
-        "tincion_lugol",
-        "campo_claro_sin_tincion",
-        "fluorescencia_dapi"
-      ],
-      "description": "Técnica de tinción o contraste visible en la imagen."
-    },
-    "tipo_fov": {
-      "type": "string",
-      "enum": [
-        "celula_individual_aislada_libre",
-        "celula_individual_recortada_de_tejido_compacto",
-        "celula_individual_con_bordes_vecinos_parciales"
-      ],
-      "description": "Encuadre visual de la célula en el encuadre (FOV)."
-    },
-    "calidad_enfoque": {
-      "type": "string",
-      "enum": [
-        "nitido_alta_definicion",
-        "ligeramente_desenfocado",
-        "severamente_desenfocado_blureado",
-        "aberracion_cromatica_o_artefacto"
-      ],
-      "description": "Nivel de nitidez y foco de las estructuras celulares."
-    },
-    "morfologia_celular": {
+    "geometry_and_fov": {
       "type": "object",
+      "description": "Spatial framing, cell wall properties, crop scale, and cell orientation.",
       "properties": {
-        "forma_celular": {
-          "type": "string",
-          "enum": ["isodiametrica_cuadrada", "rectangular_alargada", "poliedrica", "irregular"]
-        },
-        "morfologia_cromatina_nucleo": {
+        "fov_type": {
           "type": "string",
           "enum": [
-            "nucleolo_y_cromatina_difusa",
-            "cromatina_condensada_en_filamentos",
-            "placa_ecuatorial_alineada",
-            "cromosomas_hijos_en_migracion_polar",
-            "reorganizacion_nuclear_doble"
-          ]
+            "isolated_single_cell",
+            "single_cell_cropped_from_dense_tissue",
+            "single_cell_with_partial_neighbors"
+          ],
+          "description": "Framing of the cell within the field of view."
         },
-        "presencia_vacuola_central": {
-          "type": "boolean"
+        "zoom_and_crop_level": {
+          "type": "string",
+          "enum": [
+            "wide_field_multiple_cells",
+            "whole_single_cell_visible",
+            "tight_crop_nucleus_only"
+          ],
+          "description": "The magnification or digital crop scale of the image. Dictates how much of the frame the chromosome mass or nucleus occupies."
+        },
+        "cell_shape": {
+          "type": "string",
+          "enum": [
+            "isodiametric_square",
+            "elongated_rectangular",
+            "polyhedral",
+            "circular_rounded_protoplast",
+            "undefined_due_to_rupture"
+          ],
+          "description": "Overall geometric shape of the plant cell wall or cell boundary."
+        },
+        "cell_wall_contrast": {
+          "type": "string",
+          "enum": [
+            "not_visible",
+            "faint_dark_borders",
+            "high_contrast_bright_lines",
+            "thick_annular_boundary"
+          ],
+          "description": "Visibility and brightness of the cell wall boundaries."
+        },
+        "neighboring_cell_intrusion": {
+          "type": "string",
+          "enum": [
+            "clean_empty_borders",
+            "faint_neighboring_walls",
+            "dense_dark_neighboring_nuclei_at_edges"
+          ],
+          "description": "Presence of dark stained fragments from adjacent cells bleeding into the edges."
         }
       },
       "required": [
-        "forma_celular",
-        "integridad_pared_celular",
-        "morfologia_cromatina_nucleo",
-        "presencia_vacuola_central"
+        "fov_type",
+        "zoom_and_crop_level",
+        "cell_shape",
+        "cell_wall_contrast",
+        "neighboring_cell_intrusion"
+      ],
+      "additionalProperties": false
+    },
+    "chromosome_and_nuclear_dynamics": {
+      "type": "object",
+      "description": "Biological details regarding interphase nuclei, mitosis, chromatin morphology, compaction, and mitotic anomalies.",
+      "properties": {
+        "detailed_mitotic_stage": {
+          "type": "string",
+          "enum": [
+            "interphase",
+            "early_prophase",
+            "late_prophase",
+            "aligned_metaphase",
+            "disorganized_metaphase",
+            "early_anaphase",
+            "late_anaphase",
+            "telophase",
+            "undetermined"
+          ],
+          "description": "Exact sub-stage of mitosis."
+        },
+        "nucleus_shape_and_integrity": {
+          "type": "string",
+          "enum": [
+            "intact_spherical",
+            "intact_ovoid",
+            "irregular_deformed",
+            "not_applicable_dividing"
+          ],
+          "description": "Shape of the intact nuclear envelope, primarily relevant for interphase."
+        },
+        "interphase_chromatin_texture": {
+          "type": "string",
+          "enum": [
+            "smooth_solid_color",
+            "mottled_granular_sponge",
+            "distinct_dark_nucleoli_visible",
+            "pixelated_color_blocks_no_fine_detail",
+            "not_applicable"
+          ],
+          "description": "Internal texture of the nucleus when chromosomes are uncondensed or at extreme low resolution."
+        },
+        "chromatid_morphology": {
+          "type": "string",
+          "enum": [
+            "diffuse_chromatin",
+            "tangled_filaments",
+            "straight_rods",
+            "sharp_v_shape",
+            "fused_mass"
+          ],
+          "description": "Individual shape of visible chromatids/chromosomes."
+        },
+        "chromosome_compaction_level": {
+          "type": "string",
+          "enum": [
+            "uncondensed_intact_nucleus",
+            "highly_elongated_distinct_filaments",
+            "semi_compacted_thick_rods",
+            "fused_solid_rounded_masses"
+          ],
+          "description": "How tightly packed chromosomes are (from uncondensed interphase to solid blobs in late stages)."
+        },
+        "axis_of_division": {
+          "type": "string",
+          "enum": [
+            "horizontal",
+            "vertical",
+            "diagonal_top_left_to_bottom_right",
+            "diagonal_top_right_to_bottom_left",
+            "not_applicable"
+          ],
+          "description": "Angle of the division axis/spindle orientation during metaphase/anaphase/telophase."
+        },
+        "interpolar_distance": {
+          "type": "string",
+          "enum": [
+            "close_contact",
+            "medium_gap",
+            "maximum_separation",
+            "not_applicable"
+          ],
+          "description": "Separation distance between opposing chromosome groups in anaphase/telophase."
+        },
+        "chromosome_mass_symmetry": {
+          "type": "string",
+          "enum": [
+            "highly_symmetrical_mirror",
+            "distinctly_asymmetrical_shapes",
+            "not_applicable_single_mass"
+          ],
+          "description": "Symmetry between the two separating chromosome sets."
+        },
+        "mitotic_anomalies": {
+          "type": "string",
+          "enum": [
+            "none",
+            "lagging_chromosomes_in_interpolar_space",
+            "chromosome_bridge",
+            "maligned_chromosomes"
+          ],
+          "description": "Mitotic aberrations such as lagging chromosomes stranded between spindle poles."
+        },
+        "central_vacuole_presence": {
+          "type": "boolean",
+          "description": "Whether a clear central vacuole area is observable."
+        }
+      },
+      "required": [
+        "detailed_mitotic_stage",
+        "nucleus_shape_and_integrity",
+        "interphase_chromatin_texture",
+        "chromatid_morphology",
+        "chromosome_compaction_level",
+        "axis_of_division",
+        "interpolar_distance",
+        "chromosome_mass_symmetry",
+        "mitotic_anomalies",
+        "central_vacuole_presence"
+      ],
+      "additionalProperties": false
+    },
+    "optics_color_and_artifacts": {
+      "type": "object",
+      "description": "Staining, color palette, focus quality, digital noise, and slide defects.",
+      "properties": {
+        "palette_and_staining": {
+          "type": "string",
+          "enum": [
+            "monochrome_grayscale",
+            "intense_magenta",
+            "dark_reddish_purple",
+            "carmine_red",
+            "cyan_blue",
+            "dark_green_on_light_green",
+            "teal_magenta_bicolor",
+            "rainbow_false_color"
+          ],
+          "description": "Dominant color palette of the chromosome/nuclear staining."
+        },
+        "cytoplasm_background_tint": {
+          "type": "string",
+          "enum": [
+            "clear_transparent",
+            "light_gray",
+            "warm_salmon_peach",
+            "electric_cyan_blue",
+            "pale_green",
+            "sepia_brown"
+          ],
+          "description": "Base color tint of the cytoplasm."
+        },
+        "peripheral_color_gradient": {
+          "type": "string",
+          "enum": [
+            "none",
+            "yellow_orange_halo",
+            "green_blue_aberration",
+            "purple_fringe"
+          ],
+          "description": "Color halos or optical fringe shifts along the edges of chromosome masses or nuclear envelopes."
+        },
+        "intracellular_space_texture": {
+          "type": "string",
+          "enum": [
+            "clear_smooth_background",
+            "fibrous_spindle_remnants",
+            "dense_granular_cytoplasm"
+          ],
+          "description": "Texture of the cytoplasm and spindle apparatus region."
+        },
+        "focus_quality": {
+          "type": "string",
+          "enum": [
+            "sharp_high_definition",
+            "slightly_defocused",
+            "severely_defocused",
+            "extreme_pixelation"
+          ],
+          "description": "Level of optical focus and sharpness."
+        },
+        "noise_and_digital_artifacts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "none",
+              "salt_and_pepper_speckles",
+              "gaussian_blur",
+              "jpeg_compression_banding",
+              "heavy_pixelation_grid"
+            ]
+          },
+          "description": "List of digital noise patterns superimposed on the image."
+        },
+        "physical_slide_artifacts": {
+          "type": "string",
+          "enum": [
+            "none",
+            "bright_white_scratches_or_folds",
+            "dark_dust_particles",
+            "vignetting_dark_corners"
+          ],
+          "description": "Physical slide defects or optical illumination falloff."
+        },
+        "has_rotation_padding": {
+          "type": "boolean",
+          "description": "True if the image has padded corners (e.g., black or gray edges) from rotation augmentation."
+        }
+      },
+      "required": [
+        "palette_and_staining",
+        "cytoplasm_background_tint",
+        "peripheral_color_gradient",
+        "intracellular_space_texture",
+        "focus_quality",
+        "noise_and_digital_artifacts",
+        "physical_slide_artifacts",
+        "has_rotation_padding"
       ],
       "additionalProperties": false
     }
   },
   "required": [
-    "organismo_y_tejido",
-    "estado_mitosis",
-    "tipo_tincion",
-    "tipo_fov",
-    "calidad_enfoque",
-    "morfologia_celular"
+    "reasoning",
+    "geometry_and_fov",
+    "chromosome_and_nuclear_dynamics",
+    "optics_color_and_artifacts"
   ],
   "additionalProperties": false
 }
