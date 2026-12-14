@@ -1,0 +1,33 @@
+classes:
+  - anaphase
+  - interphase
+  - metaphase
+  - prophase
+  - telophase
+
+# References are labeled through the JSON `state` (index -> phase), so few-shot works
+# when reference_count_per_class > 0. Default stays 0 (zero-shot) for the baseline run;
+# pass --reference-count N (e.g. 2-4) to run the labeled few-shot test.
+reference_count_per_class: 0
+
+prompt: |
+  You classify single-cell crops from Allium cepa (onion root tip) microscopy.
+  The `state` JSON maps every image index to its role: reference examples carry a known
+  `phase`, and the single image with role=query is the one to classify.
+  Use the labeled references and the rubric. Return the best single cell-cycle phase for
+  the query image only.
+  Judge chromatin structure relative to the cell's own cytoplasm, not absolute colour or brightness.
+  Crops can be soft or upscaled; use visible structure. Do not describe the image instead of choosing
+  a phase, and do not invent a class outside the five choices.
+
+criteria:
+  anaphase: Chromosomes are visibly separated into two groups moving toward opposite poles; a clear division into two chromosome masses is the key sign.
+  interphase: A smooth, round or oval nucleus with uniform fine granular chromatin and no discrete condensed chromosomes; nucleoli may be visible.
+  metaphase: Distinct condensed chromosomes are aligned at the cell equator, forming a plate or central aligned band; they are not yet separated into two poles.
+  prophase: Chromatin is visibly condensing into darker threads or a compact tangled mass, but chromosomes are not aligned at an equator and are not separated into two groups; the nuclear outline or compact mass may remain visible.
+  telophase: Two chromosome groups have reached opposite poles and are decondensing or forming two daughter nuclei; a cell plate or two re-forming nuclei may be visible.
+
+instructions: |
+  The state lists labeled reference images (index -> phase) and exactly one query image
+  (role=query). Compare the query against the labeled references and the rubric.
+  Choose exactly one of the five class names for the query image.

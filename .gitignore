@@ -74,7 +74,7 @@ Thumbs.db
 
 # Experiment run artifacts — managed by DVC
 experiments/*/*/weights/
-experiments/*/*/weights_last
+experiments/*/*/weights*
 experiments/*/*/plots/
 experiments/*/*/*.json
 experiments/*/*/*.log
