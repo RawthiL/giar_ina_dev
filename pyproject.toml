@@ -94,7 +94,9 @@ torch-backend = "cu123"
 line-length = 100
 target-version = "py312"
 # Vendored third-party code is kept byte-for-byte close to upstream.
-extend-exclude = ["scripts/vendor"]
+# *.json: ruff format parses JSON as Python dict syntax and emits trailing commas
+# (invalid JSON) when a .json path is passed explicitly, e.g. scripts/utils/vlm_taxonomy.json.
+extend-exclude = ["scripts/vendor", "*.json"]
 # force-exclude so the exclusion also applies when pre-commit passes the file
 # path explicitly (otherwise ruff --fix would rewrite the vendored script).
 force-exclude = true

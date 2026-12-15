@@ -228,12 +228,13 @@ uv run python scripts/generate_diffuser_latent_dataset.py \
 uv run python scripts/utils/prepare_mitosis_crops.py \
   --synthetic-images-dir datasets/mitosis_synth/vae256_tagcue_adv/images
 
-# 3) Train each arm (writes weights/, plots/, metrics.json in the config dir)
+# 3) Train each arm (writes weights/, plots/, metrics.json in the config dir;
+#    calibration runs afterwards unless --no-calibrate)
 uv run python scripts/train_mitosis_classifier.py --config experiments/mitosis_classifier/real_only/config.yaml
 uv run python scripts/train_mitosis_classifier.py --config experiments/mitosis_classifier/real_plus_synth/config.yaml
 
 # Or run the whole chain via DVC:
-dvc repro generate_mitosis_synthetic prepare_mitosis_crops train_mitosis_classifier
+dvc repro generate_mitosis_synthetic prepare_mitosis_crops train_mitosis_classifier calibrate_mitosis_classifier
 
 # Compare: read experiments/mitosis_classifier/{real_only,real_plus_synth}/metrics.json
 # (test_acc, test_macro_f1, per_class_f1, confusion_matrix.png) and HParams in
@@ -306,13 +307,16 @@ uv run python scripts/sweep_mitosis_data_budget.py --grid-i 500 1000 2000 4000 8
   --grid-r full --grid-s 0 250 --seeds 42 43 44 --prepare
 uv run python scripts/sweep_mitosis_data_budget.py --cells i500_rfull_s250_gfull --force
 uv run python scripts/sweep_mitosis_data_budget.py --aggregate-only   # results + plots only
+# Optional: also fit vector scaling per cell (off by default; aggregation never reads it):
+uv run python scripts/sweep_mitosis_data_budget.py --stage 1 --calibrate
 # Once a better generator exists, point the G axis at it (no code change):
 uv run python scripts/sweep_mitosis_data_budget.py --stage 1 \
   --synth-dirs full=datasets/crops/mitosis_phase5_synth improved=datasets/mitosis_synth/<new>
 ```
 
 Outputs in `experiments/mitosis_classifier/sweep/`: one `seed{N}/i{I}_r{R}_s{S}_g{G}/` dir per run
-(used_config.yaml, train.log, metrics.json, predictions.npz, weights/, plots/; `--force` reruns) plus
+(used_config.yaml, train.log, metrics.json, predictions.npz, weights/, plots/; `--force` reruns;
+`--calibrate` adds weights/classifier_calibrated.pt + calibration_metrics.json) plus
 `results.csv`/`results.json` (one row per run, with the I axis), `results_seedstats.csv` (per
 (I,R,S,G) mean/sd across seeds + the **paired** delta vs S=0 at the same seed), and
 `plots/{macro_f1,balanced_acc,mit_only_f1,bin_f1,test_acc}_vs_real_budget.png` (facets I x G, x=R,
@@ -370,7 +374,18 @@ Logging is controlled by `training.tensorboard: bool` (default `true`) in each c
 ```bash
 uv run python scripts/calibrate_classifier.py --experiment experiments/binary_classifier/efficientnet_b1/20260503-161453
 uv run python scripts/calibrate_detector.py --experiment experiments/yolo/yolo11n_200e/20260503-211520
+uv run python scripts/calibrate_mitosis_classifier.py --experiment experiments/mitosis_classifier/phase5_real_only
 ```
+
+**Mitosis / cell-phase classifier** (`training/mitosis_calibrator.py`): same vector scaling as the
+binary classifier but N-class (one temperature per phase), fitted on the `validation` split of
+`data.crops_dir`. Writes `weights/classifier_calibrated.pt` (base weights under a `base_model.`
+prefix + `temperature`), `plots/reliability_diagram.png` (one panel per class) and
+`calibration_metrics.json` (`ece_before/after`, `nll_before/after`, `temperature_by_class`).
+Argmax — and therefore every accuracy/F1 number — is unchanged; NLL is the objective, so 10-bin
+ECE can move slightly up. Runs automatically at the end of `train_mitosis_classifier.py` unless
+`--no-calibrate`; `dvc.yaml` mirrors the binary layout (`train_mitosis_classifier --no-calibrate`
+then the `calibrate_mitosis_classifier` foreach stage). Not used by `AlliumCepaModel` inference.
 
 ## Architecture
 
@@ -428,9 +443,12 @@ experiments/mitosis_classifier/<name>/  ← name ∈ {real_only, real_plus_synth
 ├── config.yaml
 ├── train.log
 ├── metrics.json                ← test_acc, test_macro_f1, per_class_f1, include_synthetic
-├── weights/classifier.pt
+├── calibration_metrics.json    ← from calibrate_mitosis_classifier (ece/nll before-after)
+├── weights/classifier.pt       ← uncalibrated (used by the adversarial decoder as D init)
+├── weights/classifier_calibrated.pt   ← base weights under base_model.* + temperature vector
 ├── tensorboard/<timestamp>/    ← scalars + hparams (include_synthetic is a logged hparam)
-└── plots/                      ← training_curves.png, confusion_matrix.png, classification_report.txt
+└── plots/                      ← training_curves.png, confusion_matrix.png,
+                                   classification_report.txt, reliability_diagram.png
 ```
 
 ### Config System

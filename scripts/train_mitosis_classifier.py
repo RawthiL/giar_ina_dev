@@ -3,6 +3,7 @@ Usage:
     uv run python scripts/train_mitosis_classifier.py --config experiments/mitosis_classifier/real_only/config.yaml
     uv run python scripts/train_mitosis_classifier.py --config experiments/mitosis_classifier/real_plus_synth/config.yaml
     uv run python scripts/train_mitosis_classifier.py --config ... --dry-run
+    uv run python scripts/train_mitosis_classifier.py --config ... --no-calibrate
 """
 
 import argparse
@@ -20,6 +21,11 @@ def main():
         "--dry-run",
         action="store_true",
         help="Parse config and build model only, do not train",
+    )
+    parser.add_argument(
+        "--no-calibrate",
+        action="store_true",
+        help="Skip temperature calibration after training",
     )
     args = parser.parse_args()
 
@@ -51,6 +57,14 @@ def main():
     metrics = run_training(cfg, run_dir)
     print(f"\nDone. Artifacts in: {run_dir}")
     print(f"Test accuracy: {metrics['test_acc']:.4f}  macro-F1: {metrics['test_macro_f1']:.4f}")
+
+    if not args.no_calibrate:
+        from allium_cepa_classifier.training.mitosis_calibrator import run_mitosis_calibration
+
+        logging.info("\n--- Calibration ---")
+        cal_metrics = run_mitosis_calibration(run_dir, config_path=args.config)
+        print(f"ECE before: {cal_metrics['ece_before']:.4f} after: {cal_metrics['ece_after']:.4f}")
+        print(f"Temperature: {cal_metrics['temperature']}")
 
 
 if __name__ == "__main__":

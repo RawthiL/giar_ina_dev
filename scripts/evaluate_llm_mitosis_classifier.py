@@ -16,20 +16,24 @@ from torchvision.datasets import ImageFolder
 try:
     from scripts.utils.classifier_metrics import build_metrics, write_report_artifacts
     from scripts.utils.llm_systemone import SystemOneBackend
+    from scripts.utils.mitosis_llm_context import systemone_prompt_config
 except ModuleNotFoundError:
     import sys
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from scripts.utils.classifier_metrics import build_metrics, write_report_artifacts
     from scripts.utils.llm_systemone import SystemOneBackend
+    from scripts.utils.mitosis_llm_context import systemone_prompt_config
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATASET = ROOT / "datasets/crops/mitosis_phase5/test"
-DEFAULT_PROMPT = ROOT / "scripts/utils/mitosis_phase_llm_prompt.yaml"
+DEFAULT_PROMPT = None
 DEFAULT_MODEL = "Qwen3.8-27B-AWQ-INT4"
 
 
-def load_prompt(path: Path) -> dict:
+def load_prompt(path: Path | None) -> dict:
+    if path is None:
+        return systemone_prompt_config()
     cfg = yaml.safe_load(path.read_text()) or {}
     required = {"classes", "prompt", "criteria", "instructions"}
     missing = required - set(cfg)

@@ -40,13 +40,16 @@ class CalibratedClassifier(nn.Module):
         return self.temperature.cpu().numpy()
 
 
-class _SoftmaxWrapper(nn.Module):
+class SoftmaxWrapper(nn.Module):
     def __init__(self, m: nn.Module):
         super().__init__()
         self.m = m
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return torch.softmax(self.m(x), dim=1)
+
+
+_SoftmaxWrapper = SoftmaxWrapper
 
 
 def _get_probs(
@@ -61,7 +64,51 @@ def _get_probs(
     return np.concatenate(all_probs), np.concatenate(all_labels)
 
 
-def _ece(probs: np.ndarray, labels: np.ndarray, n_bins: int = 10) -> float:
+def collect_logits(
+    model: nn.Module, loader: DataLoader, device: torch.device
+) -> tuple[np.ndarray, np.ndarray]:
+    """Raw (unnormalized) logits + labels over a loader, in loader order."""
+    all_logits, all_labels = [], []
+    was_training = model.training
+    model.eval()
+    with torch.no_grad():
+        for images, labels in loader:
+            all_logits.append(model(images.to(device)).cpu().numpy())
+            all_labels.append(labels.numpy())
+    if was_training:
+        model.train()
+    return np.concatenate(all_logits), np.concatenate(all_labels)
+
+
+def fit_temperature_vector(
+    logits: np.ndarray, labels: np.ndarray, bounds: tuple[float, float] = (0.01, 10.0)
+) -> np.ndarray:
+    """Vector scaling: one temperature per class, fitted by L-BFGS-B on validation NLL."""
+    num_classes = logits.shape[1]
+
+    def vector_scale_loss(temp_vector: np.ndarray) -> float:
+        scaled = logits / temp_vector
+        shifted = scaled - scaled.max(axis=1, keepdims=True)
+        exp_ = np.exp(shifted)
+        probs = exp_ / exp_.sum(axis=1, keepdims=True)
+        return log_loss(labels, probs)
+
+    result = minimize(
+        vector_scale_loss,
+        x0=np.ones(num_classes),
+        bounds=[bounds] * num_classes,
+        method="L-BFGS-B",
+    )
+    return result.x
+
+
+def softmax_np(logits: np.ndarray) -> np.ndarray:
+    shifted = logits - logits.max(axis=1, keepdims=True)
+    exp_ = np.exp(shifted)
+    return exp_ / exp_.sum(axis=1, keepdims=True)
+
+
+def expected_calibration_error(probs: np.ndarray, labels: np.ndarray, n_bins: int = 10) -> float:
     confidences = probs.max(axis=1)
     preds = probs.argmax(axis=1)
     correct = preds == labels
@@ -77,11 +124,37 @@ def _ece(probs: np.ndarray, labels: np.ndarray, n_bins: int = 10) -> float:
     return float(ece_val)
 
 
+def plot_reliability_diagrams(
+    probs_before: np.ndarray,
+    probs_after: np.ndarray,
+    labels: np.ndarray,
+    class_names: list[str],
+    out_png: Path,
+    n_bins: int = 10,
+) -> None:
+    """One panel per class: fraction of positives vs mean predicted probability."""
+    n = len(class_names)
+    fig, axes = plt.subplots(1, n, figsize=(5 * n, 4.5), squeeze=False)
+    for cls_idx, cls_name in enumerate(class_names):
+        ax = axes[0][cls_idx]
+        binary_true = (labels == cls_idx).astype(int)
+        for probs, label in [(probs_before, "original"), (probs_after, "calibrated")]:
+            frac_pos, mean_pred = calibration_curve(binary_true, probs[:, cls_idx], n_bins=n_bins)
+            ax.plot(mean_pred, frac_pos, marker="o", label=label)
+        ax.plot([0, 1], [0, 1], "k--", label="perfect")
+        ax.set_title(f"Reliability diagram — {cls_name}")
+        ax.set_xlabel("Mean predicted probability")
+        ax.set_ylabel("Fraction of positives")
+        ax.legend()
+    plt.tight_layout()
+    plt.savefig(out_png, dpi=150)
+    plt.close(fig)
+
+
 def run_calibration(run_dir: Path) -> dict:
     """
-    Loads run_dir/weights/classifier.pt and run_dir/used_config.yaml.
-    Writes classifier_calibrated.pt and reliability_diagram.png.
-    Updates metrics.json with ece_before and ece_after.
+    Loads run_dir/weights/classifier.pt and run_dir/config.yaml.
+    Writes classifier_calibrated.pt, reliability_diagram.png and calibration_metrics.json.
     Returns calibration metrics.
     """
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -121,60 +194,31 @@ def run_calibration(run_dir: Path) -> dict:
     )
     log.info(f"Validation samples: {len(val_ds)}")
 
-    all_logits, all_labels_list = [], []
-    with torch.no_grad():
-        for images, labels in val_loader:
-            logits = model(images.to(device))
-            all_logits.append(logits.cpu().numpy())
-            all_labels_list.append(labels.numpy())
-    all_logits = np.concatenate(all_logits)
-    all_labels = np.concatenate(all_labels_list)
-
+    all_logits, all_labels = collect_logits(model, val_loader, device)
     num_classes = all_logits.shape[1]
 
-    def vector_scale_loss(temp_vector: np.ndarray) -> float:
-        scaled = all_logits / temp_vector
-        shifted = scaled - scaled.max(axis=1, keepdims=True)
-        exp_ = np.exp(shifted)
-        probs = exp_ / exp_.sum(axis=1, keepdims=True)
-        return log_loss(all_labels, probs)
-
-    result = minimize(
-        vector_scale_loss,
-        x0=np.ones(num_classes),
-        bounds=[(0.01, 10.0)] * num_classes,
-        method="L-BFGS-B",
-    )
-    optimal_T = result.x
+    optimal_T = fit_temperature_vector(all_logits, all_labels)
     log.info(f"Optimal temperature vector: {optimal_T}")
 
     calibrated_model = CalibratedClassifier(model, optimal_T).to(device)
     calibrated_model.eval()
 
-    orig_probs, true_labels = _get_probs(
-        _SoftmaxWrapper(model).to(device).eval(), val_loader, device
-    )
-    cal_probs, _ = _get_probs(calibrated_model, val_loader, device)
+    orig_probs = softmax_np(all_logits)
+    cal_probs = softmax_np(all_logits / optimal_T)
+    true_labels = all_labels
 
-    ece_before = _ece(orig_probs, true_labels)
-    ece_after = _ece(cal_probs, true_labels)
+    ece_before = expected_calibration_error(orig_probs, true_labels)
+    ece_after = expected_calibration_error(cal_probs, true_labels)
     log.info(f"ECE before: {ece_before:.4f}  after: {ece_after:.4f}")
 
     class_names = [k for k, v in sorted(ckpt["class_to_idx"].items(), key=lambda x: x[1])]
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
-    for cls_idx, cls_name in enumerate(class_names):
-        ax = axes[cls_idx]
-        for probs, label in [(orig_probs, "original"), (cal_probs, "calibrated")]:
-            binary_true = (true_labels == cls_idx).astype(int)
-            cls_probs = probs[:, cls_idx]
-            frac_pos, mean_pred = calibration_curve(binary_true, cls_probs, n_bins=10)
-            ax.plot(mean_pred, frac_pos, marker="o", label=label)
-        ax.plot([0, 1], [0, 1], "k--", label="perfect")
-        ax.set_title(f"Reliability diagram — {cls_name}")
-        ax.legend()
-    plt.tight_layout()
-    plt.savefig(run_dir / "plots" / "reliability_diagram.png", dpi=150)
-    plt.close(fig)
+    plot_reliability_diagrams(
+        orig_probs,
+        cal_probs,
+        true_labels,
+        class_names,
+        run_dir / "plots" / "reliability_diagram.png",
+    )
 
     cal_ckpt_path = run_dir / "weights" / "classifier_calibrated.pt"
     torch.save(

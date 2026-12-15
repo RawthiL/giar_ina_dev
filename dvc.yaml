@@ -408,10 +408,12 @@ stages:
     foreach: [real_only, real_plus_synth, phase5_real_only, phase5_real_plus_synth, phase5_tagcue_real_only, phase5_typecue_plus_synth_samebudget, phase5_tagcue_plus_synth]
     do:
       cmd: .venv/bin/python scripts/train_mitosis_classifier.py --config
-        experiments/mitosis_classifier/${item}/config.yaml
+        experiments/mitosis_classifier/${item}/config.yaml --no-calibrate
       deps:
       - scripts/train_mitosis_classifier.py
       - src/allium_cepa_classifier/training/mitosis_phase_trainer.py
+      - src/allium_cepa_classifier/training/mitosis_calibrator.py
+      - src/allium_cepa_classifier/training/calibrator.py
       - src/allium_cepa_classifier/training/model_builder.py
       - src/allium_cepa_classifier/config/mitosis_phase_config.py
       - experiments/mitosis_classifier/${item}/config.yaml
@@ -427,6 +429,28 @@ stages:
       - experiments/mitosis_classifier/${item}/plots/classification_report.txt
       metrics:
       - experiments/mitosis_classifier/${item}/metrics.json:
+          cache: false
+
+  calibrate_mitosis_classifier:
+    foreach: [real_only, real_plus_synth, phase5_real_only, phase5_real_plus_synth, phase5_tagcue_real_only, phase5_typecue_plus_synth_samebudget, phase5_tagcue_plus_synth]
+    do:
+      cmd: .venv/bin/python scripts/calibrate_mitosis_classifier.py --experiment
+        experiments/mitosis_classifier/${item}
+      deps:
+      - scripts/calibrate_mitosis_classifier.py
+      - src/allium_cepa_classifier/training/mitosis_calibrator.py
+      - src/allium_cepa_classifier/training/calibrator.py
+      - src/allium_cepa_classifier/training/model_builder.py
+      - src/allium_cepa_classifier/config/mitosis_phase_config.py
+      - experiments/mitosis_classifier/${item}/config.yaml
+      - experiments/mitosis_classifier/${item}/weights/classifier.pt
+      - datasets/crops/mitosis_phase/validation
+      - datasets/crops/mitosis_phase5/validation
+      outs:
+      - experiments/mitosis_classifier/${item}/weights/classifier_calibrated.pt
+      - experiments/mitosis_classifier/${item}/plots/reliability_diagram.png
+      metrics:
+      - experiments/mitosis_classifier/${item}/calibration_metrics.json:
           cache: false
 
 params:

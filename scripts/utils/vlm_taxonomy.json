@@ -1,0 +1,44 @@
+{
+  "type": "object",
+  "properties": {
+    "reasoning": {"type": "string", "maxLength": 700},
+    "geometry_and_fov": {
+      "type": "object",
+      "properties": {
+        "cell_shape": {"type": "string", "enum": ["elongated_rectangular", "circular_rounded_protoplast", "polyhedral"]},
+        "cell_wall_contrast": {"type": "string", "enum": ["faint_dark_borders", "high_contrast_bright_lines", "not_visible"]},
+        "neighboring_cell_intrusion": {"type": "string", "enum": ["faint_neighboring_walls", "clean_empty_borders", "dense_dark_neighboring_nuclei_at_edges"]}
+      },
+      "required": ["cell_shape", "cell_wall_contrast", "neighboring_cell_intrusion"],
+      "additionalProperties": false
+    },
+    "chromosome_and_nuclear_dynamics": {
+      "type": "object",
+      "properties": {
+        "mitotic_phase": {"type": "string", "enum": ["interphase", "prophase", "metaphase", "anaphase", "telophase"]},
+        "classification_confidence": {"type": "number", "minimum": 0.0, "maximum": 1.0, "description": "Self-reported confidence in mitotic_phase, from 0.0 (entirely uncertain) to 1.0 (unequivocal visible evidence). Not a calibrated probability."},
+        "chromatin_mass_count": {"type": "string", "enum": ["one", "two"]},
+        "chromatid_morphology": {"type": "string", "enum": ["diffuse_chromatin", "tangled_filaments", "straight_rods", "sharp_v_shape"]},
+        "chromosome_compaction_level": {"type": "string", "enum": ["uncondensed_intact_nucleus", "highly_elongated_distinct_filaments", "semi_compacted_thick_rods"]},
+        "interphase_chromatin_texture": {"type": "string", "enum": ["smooth_solid_color", "mottled_granular_sponge", "distinct_dark_nucleoli_visible", "not_applicable"]},
+        "nucleus_shape_and_integrity": {"type": "string", "enum": ["intact_spherical", "intact_ovoid", "irregular_deformed", "not_applicable_dividing"]},
+        "axis_of_division": {"type": "string", "enum": ["horizontal", "vertical", "diagonal_top_left_to_bottom_right", "diagonal_top_right_to_bottom_left", "not_applicable"]},
+        "central_vacuole_presence": {"type": "boolean"}
+      },
+      "required": ["mitotic_phase", "classification_confidence", "chromatin_mass_count", "chromatid_morphology", "chromosome_compaction_level", "interphase_chromatin_texture", "nucleus_shape_and_integrity", "axis_of_division", "central_vacuole_presence"],
+      "additionalProperties": false
+    },
+    "optics_color_and_artifacts": {
+      "type": "object",
+      "properties": {
+        "stain_color": {"type": "string", "enum": ["grayscale", "purple_violet", "magenta_pink", "red_brown", "blue_teal", "other"]},
+        "focus_quality": {"type": "string", "enum": ["sharp_high_definition", "slightly_defocused", "severely_defocused"]},
+        "noise_and_digital_artifacts": {"type": "array", "maxItems": 3, "items": {"type": "string", "enum": ["none", "salt_and_pepper_speckles", "jpeg_compression_banding", "heavy_pixelation_grid"]}}
+      },
+      "required": ["stain_color", "focus_quality", "noise_and_digital_artifacts"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["reasoning", "geometry_and_fov", "chromosome_and_nuclear_dynamics", "optics_color_and_artifacts"],
+  "additionalProperties": false
+}

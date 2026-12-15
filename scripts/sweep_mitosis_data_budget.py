@@ -228,7 +228,9 @@ def print_matrix(cells: list[Cell]) -> None:
     print(f"Total cells: {len(cells)}")
 
 
-def run_cells(cells: list[Cell], force: bool) -> tuple[list[str], list[str], list[str]]:
+def run_cells(
+    cells: list[Cell], force: bool, *, calibrate: bool = False
+) -> tuple[list[str], list[str], list[str]]:
     done: list[str] = []
     skipped: list[str] = []
     failed: list[str] = []
@@ -253,6 +255,13 @@ def run_cells(cells: list[Cell], force: bool) -> tuple[list[str], list[str], lis
         )
         try:
             run_training(cell.cfg, cell.run_dir)
+            if calibrate:
+                from allium_cepa_classifier.training.mitosis_calibrator import (
+                    run_mitosis_calibration,
+                )
+
+                log.info(f"[cal ] {cell.name} seed={cell.seed}")
+                run_mitosis_calibration(cell.run_dir, config_path=cell.run_dir / "used_config.yaml")
             done.append(cell.name)
             log.info(f"[done] {cell.name} seed={cell.seed}")
         except Exception:
@@ -1036,6 +1045,12 @@ def main() -> None:
     )
     parser.add_argument("--force", action="store_true", help="Rerun completed cells.")
     parser.add_argument(
+        "--calibrate",
+        action="store_true",
+        help="After each cell trains, fit vector scaling on the validation split "
+        "(writes weights/classifier_calibrated.pt + calibration_metrics.json per cell).",
+    )
+    parser.add_argument(
         "--aggregate-only",
         action="store_true",
         help="Skip training; rebuild results + plots from cell metrics.json.",
@@ -1118,7 +1133,7 @@ def main() -> None:
         raise SystemExit(1)
 
     args.out.mkdir(parents=True, exist_ok=True)
-    done, skipped, failed = run_cells(cells, force=args.force)
+    done, skipped, failed = run_cells(cells, force=args.force, calibrate=args.calibrate)
 
     rows = _aggregate_and_write(args.out, i_filter)
     print(
