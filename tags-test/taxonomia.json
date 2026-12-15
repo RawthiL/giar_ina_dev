@@ -88,6 +88,12 @@
           ],
           "description": "Exact sub-stage of mitosis."
         },
+        "confidence": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "Model confidence score (between 0.0 and 1.0) for the assigned detailed_mitotic_stage."
+        },
         "nucleus_shape_and_integrity": {
           "type": "string",
           "enum": [
@@ -177,6 +183,7 @@
       },
       "required": [
         "detailed_mitotic_stage",
+        "confidence",
         "nucleus_shape_and_integrity",
         "interphase_chromatin_texture",
         "chromatid_morphology",
